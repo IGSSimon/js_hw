@@ -1,0 +1,31 @@
+# 智慧生活資訊助理 LINE Bot
+
+泰山職訓前端班 期中作業｜作者：IGSSimon
+
+## 加入好友
+- 好友 ID：`@（部署後填入）`
+- QR Code：（部署後放圖片）
+
+## 功能與使用說明
+> 全程點按鈕即可操作，不需要打字。
+
+| 功能 | 操作方式 | 說明 |
+|---|---|---|
+| 📈 查台股股價 | 點圖文選單「查台股股價」→ 選分類 | 顯示即時／收盤報價，紅漲綠跌 |
+| 🩸 最近捐血站 | 點「最近捐血站」→ 傳送目前位置 | 依距離列出最近 5 個固定捐血點，可一鍵導航、撥號 |
+| 🏠 查實價登錄 | 點「查實價登錄」→ 選縣市 → 選行政區 | 顯示最新成交案例（總價、每坪單價、格局、樓層） |
+
+（每個功能完成後補上截圖）
+
+## 串接的公開資料
+| 資料 | 提供單位 | 網址 |
+|---|---|---|
+| 基本市況報導（即時股價） | 臺灣證券交易所 | https://mis.twse.com.tw/ |
+| 上市個股日成交資訊 | 臺灣證券交易所 OpenAPI | https://openapi.twse.com.tw/ |
+| 臺北市捐血中心固定捐血點 | 臺北市政府衛生局 | https://data.taipei/dataset/detail?id=4711dff9-d9c0-4a8b-970a-99d9c4b6132b |
+| 不動產實價登錄資訊-買賣案件（各行政區） | 新北市政府地政局 | https://data.ntpc.gov.tw/ |
+| 臺北市實價周報 | 臺北市政府地政局 | https://data.taipei/dataset/detail?id=a9a97996-3a55-46c8-9076-e5ebdefad6dc |
+| 地址轉座標 | OpenStreetMap Nominatim | https://nominatim.openstreetmap.org/ |
+
+## 技術
+Node.js（ESM）、linebot、axios、dotenv｜部署：Render
