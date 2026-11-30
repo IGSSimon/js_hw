@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kitty Clock｜貓咪時鐘</title>
+  <!-- 字型：Fredoka（數字、英文，圓潤可愛）＋ Noto Sans TC（中文） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- ============ 房間背景：窗戶會依照真實時間變天色 ============ -->
+  <div id="window" aria-hidden="true">
+    <div id="sky">
+      <div id="stars"></div>
+      <div id="sun"></div>
+      <div id="moon"></div>
+      <div class="cloud c1"></div>
+      <div class="cloud c2"></div>
+    </div>
+    <div id="frame"></div>
+  </div>
+  <div id="lamp-glow" aria-hidden="true"></div>
+
+  <!-- ============ 左上資訊卡 ============ -->
+  <header id="info">
+    <p class="brand">KITTY CLOCK</p>
+    <p id="digital"><span id="hm">--:--</span><span id="sec">:--</span></p>
+    <p id="date">--</p>
+    <p id="mood">今天被摸摸 <b id="pet-count">0</b> 次</p>
+  </header>
+
+  <button id="sound-btn" type="button" aria-pressed="true" title="音效開關">
+    <span class="on">🔊 音效開</span><span class="off">🔇 音效關</span>
+  </button>
+
+  <!-- ============ 主角：貓咪時鐘（SVG 向量圖，放大不會糊） ============ -->
+  <main id="stage">
+    <div id="bubble" role="status" aria-live="polite"></div>
+
+    <svg id="cat" viewBox="0 0 400 820" role="img" aria-label="一隻會搖尾巴的黑貓時鐘">
+      <defs>
+        <!-- 眼睛的形狀當作「剪裁遮罩」，眼珠、眼皮超出就看不到 -->
+        <clipPath id="clip-eye-l"><ellipse cx="155" cy="168" rx="30" ry="34"/></clipPath>
+        <clipPath id="clip-eye-r"><ellipse cx="245" cy="168" rx="30" ry="34"/></clipPath>
+
+        <radialGradient id="g-face" cx="50%" cy="40%" r="60%">
+          <stop offset="0%" stop-color="#fffdf7"/>
+          <stop offset="100%" stop-color="#f3e6cf"/>
+        </radialGradient>
+        <radialGradient id="g-bell" cx="35%" cy="30%" r="70%">
+          <stop offset="0%" stop-color="#fff3b0"/>
+          <stop offset="55%" stop-color="#f2c14e"/>
+          <stop offset="100%" stop-color="#b8862a"/>
+        </radialGradient>
+        <linearGradient id="g-fur" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="var(--fur-light)"/>
+          <stop offset="100%" stop-color="var(--fur)"/>
+        </linearGradient>
+        <radialGradient id="g-eye" cx="50%" cy="45%" r="60%">
+          <stop offset="0%" stop-color="#f7fbd0"/>
+          <stop offset="100%" stop-color="#cfe08a"/>
+        </radialGradient>
+      </defs>
+
+      <!-- 尾巴（鐘擺）：JS 每一格畫面算角度，繞著 (200,585) 擺動 -->
+      <g id="tail">
+        <path d="M200 575 C200 640 172 676 196 722 S226 790 202 800"
+              fill="none" stroke="url(#g-fur)" stroke-width="24" stroke-linecap="round"/>
+        <circle cx="202" cy="800" r="12" fill="var(--cream)"/>
+      </g>
+
+      <!-- 身體 -->
+      <rect id="body" x="112" y="250" width="176" height="345" rx="88" fill="url(#g-fur)"/>
+      <ellipse cx="200" cy="432" rx="80" ry="122" fill="var(--fur-light)" opacity=".55"/>
+
+      <!-- 肚子上的時鐘：可以點，會說出現在時間 -->
+      <g id="clock" tabindex="0" role="button" aria-label="問貓咪現在幾點">
+        <circle cx="200" cy="425" r="74" fill="url(#g-face)" stroke="#e7d3b2" stroke-width="6"/>
+        <g id="ticks"></g>
+        <g class="num">
+          <text x="200" y="378">12</text>
+          <text x="250" y="431">3</text>
+          <text x="200" y="483">6</text>
+          <text x="150" y="431">9</text>
+        </g>
+        <text class="label" x="200" y="460">MEOW</text>
+        <!-- 時針、分針、秒針：都繞著圓心 (200,425) 旋轉 -->
+        <rect id="hand-h" x="195.5" y="386" width="9" height="46" rx="4.5" fill="var(--fur)"/>
+        <rect id="hand-m" x="197.5" y="364" width="5" height="68" rx="2.5" fill="var(--fur)"/>
+        <g id="hand-s">
+          <line x1="200" y1="436" x2="200" y2="360" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round"/>
+          <!-- 秒針尾巴是一條小魚 -->
+          <ellipse cx="200" cy="444" rx="5" ry="9" fill="var(--accent)"/>
+          <path d="M200 451 L193 462 L207 462 Z" fill="var(--accent)"/>
+        </g>
+        <circle cx="200" cy="425" r="6.5" fill="var(--accent)"/>
+        <circle cx="200" cy="425" r="2.5" fill="#f2c14e"/>
+      </g>
+
+      <!-- 前腳 -->
+      <g class="paw">
+        <ellipse cx="162" cy="590" rx="28" ry="17" fill="var(--cream)"/>
+        <path d="M152 584 v10 M162 582 v12 M172 584 v10" stroke="#d9c6a6" stroke-width="2.5" stroke-linecap="round"/>
+      </g>
+      <g class="paw">
+        <ellipse cx="238" cy="590" rx="28" ry="17" fill="var(--cream)"/>
+        <path d="M228 584 v10 M238 582 v12 M248 584 v10" stroke="#d9c6a6" stroke-width="2.5" stroke-linecap="round"/>
+      </g>
+
+      <!-- 項圈＋鈴鐺 -->
+      <rect x="120" y="262" width="160" height="20" rx="10" fill="var(--accent)"/>
+      <g id="bell">
+        <circle cx="200" cy="294" r="13" fill="url(#g-bell)"/>
+        <path d="M193 297 h14 M200 297 v8" stroke="#8a6420" stroke-width="2" stroke-linecap="round"/>
+      </g>
+
+      <!-- 頭：可以摸、可以點鼻子 -->
+      <g id="head" tabindex="0" role="button" aria-label="摸摸貓咪的頭">
+        <!-- 耳朵 -->
+        <path d="M98 142 L112 36 L180 98 Z" fill="var(--fur)" stroke="var(--fur)" stroke-width="14" stroke-linejoin="round"/>
+        <path d="M302 142 L288 36 L220 98 Z" fill="var(--fur)" stroke="var(--fur)" stroke-width="14" stroke-linejoin="round"/>
+        <path d="M114 118 L121 62 L160 98 Z" fill="#f4a3b5" stroke="#f4a3b5" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M286 118 L279 62 L240 98 Z" fill="#f4a3b5" stroke="#f4a3b5" stroke-width="6" stroke-linejoin="round"/>
+        <!-- 臉頰毛 -->
+        <path d="M90 190 L58 202 L92 216 Z M310 190 L342 202 L308 216 Z" fill="var(--fur)" stroke="var(--fur)" stroke-width="8" stroke-linejoin="round"/>
+        <!-- 頭型 -->
+        <ellipse cx="200" cy="176" rx="118" ry="98" fill="url(#g-fur)"/>
+        <ellipse cx="200" cy="226" rx="50" ry="33" fill="var(--cream)"/>
+
+        <!-- 眼睛（一般） -->
+        <g class="eyes-open">
+          <ellipse cx="155" cy="168" rx="35" ry="39" fill="#121117"/>
+          <ellipse cx="245" cy="168" rx="35" ry="39" fill="#121117"/>
+          <g clip-path="url(#clip-eye-l)">
+            <ellipse cx="155" cy="168" rx="30" ry="34" fill="url(#g-eye)"/>
+            <g id="pupil-l">
+              <ellipse class="pupil" cx="155" cy="168" rx="10" ry="22" fill="#141318"/>
+              <circle cx="161" cy="156" r="5" fill="#fff"/>
+            </g>
+            <rect class="lid" x="123" y="132" width="64" height="72" fill="var(--fur)"/>
+          </g>
+          <g clip-path="url(#clip-eye-r)">
+            <ellipse cx="245" cy="168" rx="30" ry="34" fill="url(#g-eye)"/>
+            <g id="pupil-r">
+              <ellipse class="pupil" cx="245" cy="168" rx="10" ry="22" fill="#141318"/>
+              <circle cx="251" cy="156" r="5" fill="#fff"/>
+            </g>
+            <rect class="lid" x="213" y="132" width="64" height="72" fill="var(--fur)"/>
+          </g>
+        </g>
+        <!-- 眼睛（開心 ^ ^） -->
+        <g class="eyes-happy" fill="none" stroke="var(--cream)" stroke-width="7" stroke-linecap="round">
+          <path d="M128 176 Q155 142 182 176"/>
+          <path d="M218 176 Q245 142 272 176"/>
+        </g>
+        <!-- 眼睛（睡覺 ︶ ︶） -->
+        <g class="eyes-sleep" fill="none" stroke="var(--cream)" stroke-width="6" stroke-linecap="round">
+          <path d="M130 166 Q155 186 180 166"/>
+          <path d="M220 166 Q245 186 270 166"/>
+        </g>
+
+        <!-- 腮紅（開心時出現） -->
+        <ellipse class="blush" cx="122" cy="214" rx="17" ry="9" fill="#ff8fab"/>
+        <ellipse class="blush" cx="278" cy="214" rx="17" ry="9" fill="#ff8fab"/>
+
+        <!-- 鬍鬚 -->
+        <g class="whiskers" stroke="var(--cream)" stroke-width="2.5" stroke-linecap="round" opacity=".85">
+          <path d="M150 220 L68 206 M150 228 L66 230 M152 236 L72 254"/>
+          <path d="M250 220 L332 206 M250 228 L334 230 M248 236 L328 254"/>
+        </g>
+
+        <!-- 鼻子（可以點） -->
+        <path id="nose" tabindex="0" role="button" aria-label="點貓咪的鼻子"
+              d="M189 208 Q200 203 211 208 Q206 219 200 221 Q194 219 189 208 Z" fill="#f29bb0"/>
+        <!-- 嘴巴 ω -->
+        <path class="mouth" d="M200 221 Q200 236 187 236 Q178 236 175 228 M200 221 Q200 236 213 236 Q222 236 225 228"
+              fill="none" stroke="var(--fur)" stroke-width="3.5" stroke-linecap="round"/>
+      </g>
+    </svg>
+  </main>
+
+  <!-- ============ 下方互動按鈕（手機、鍵盤也能玩） ============ -->
+  <nav id="actions" aria-label="互動">
+    <button type="button" data-action="pet">🖐 摸摸頭</button>
+    <button type="button" data-action="boop">👃 點鼻子</button>
+    <button type="button" data-action="tell">🕐 現在幾點？</button>
+    <button type="button" data-action="chime">🔔 報時</button>
+  </nav>
+  <p id="hint">小提示：用滑鼠在貓咪頭上來回撫摸，牠會發出呼嚕聲 ｜ 晚上 11 點到早上 6 點牠會睡覺</p>
+
+  <script src="script.js"></script>
+</body>
+</html>
