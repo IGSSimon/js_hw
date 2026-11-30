@@ -1,0 +1,358 @@
+/* =========================================================
+   Kitty Clock｜貓咪時鐘  — 樣式
+   顏色都放在 :root 的 CSS 變數，JS 會依照時間改天色和牆色
+   ========================================================= */
+:root {
+  --fur: #26252e;          /* 貓毛（深色） */
+  --fur-light: #3b3a47;    /* 貓毛（亮部） */
+  --cream: #f7ead7;        /* 奶油白：口鼻、腳掌、尾巴尖 */
+  --accent: #e24b5a;       /* 項圈紅 */
+
+  /* 下面這些由 JS 依時間覆寫 */
+  --sky-top: #6fb7ff;
+  --sky-bottom: #cdeaff;
+  --wall: #f3e9dc;
+  --wall-shade: #e6d8c6;
+  --ink: #3a3340;          /* 文字顏色（晚上會變亮） */
+  --night: 0;              /* 0 = 白天，1 = 深夜 */
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height: 100vh;
+  overflow: hidden;
+  font-family: "Noto Sans TC", system-ui, sans-serif;
+  color: var(--ink);
+  /* 牆壁：中間亮、四周暗，像房間的燈光 */
+  background:
+    radial-gradient(ellipse at 50% 40%, var(--wall) 0%, var(--wall-shade) 75%);
+  transition: color 2s;
+  display: grid;
+  place-items: center;
+}
+
+/* ---------- 窗戶 ---------- */
+#window {
+  position: fixed;
+  left: 6vw;
+  top: 16vh;
+  width: min(26vw, 340px);
+  aspect-ratio: 3 / 4;
+  border-radius: 999px 999px 18px 18px;   /* 拱形窗 */
+  padding: 14px;
+  background: #fff8ee;
+  box-shadow: 0 18px 40px rgba(0,0,0,.18), inset 0 0 0 3px rgba(0,0,0,.05);
+}
+#sky {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+  background: linear-gradient(var(--sky-top), var(--sky-bottom));
+}
+#frame {      /* 窗格十字 */
+  position: absolute;
+  inset: 14px;
+  border-radius: 999px 999px 8px 8px;
+  background:
+    linear-gradient(#fff8ee, #fff8ee) center / 10px 100% no-repeat,
+    linear-gradient(#fff8ee, #fff8ee) 50% 55% / 100% 10px no-repeat;
+  pointer-events: none;
+}
+#sun, #moon {
+  position: absolute;
+  width: 18%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+  transition: opacity 1.5s;
+}
+#sun {
+  background: radial-gradient(circle, #fff6c4 30%, #ffd166 70%);
+  box-shadow: 0 0 40px 12px rgba(255, 209, 102, .6);
+}
+#moon {
+  background: #f4f1de;
+  box-shadow: 0 0 30px 6px rgba(244, 241, 222, .35);
+  /* 用陰影咬掉一塊，變成彎月 */
+  -webkit-mask: radial-gradient(circle at 70% 35%, transparent 38%, #000 40%);
+          mask: radial-gradient(circle at 70% 35%, transparent 38%, #000 40%);
+}
+#stars {
+  position: absolute;
+  inset: 0;
+  opacity: var(--night);
+  transition: opacity 2s;
+}
+#stars i {
+  position: absolute;
+  width: 3px; height: 3px;
+  border-radius: 50%;
+  background: #fff;
+  animation: twinkle 3s ease-in-out infinite;
+}
+@keyframes twinkle { 50% { opacity: .2; } }
+
+.cloud {
+  position: absolute;
+  height: 9%;
+  border-radius: 999px;
+  background: #fff;
+  opacity: calc(.85 - var(--night) * .75);
+  filter: blur(1px);
+  animation: drift 60s linear infinite;
+}
+.cloud::before {
+  content: "";
+  position: absolute;
+  left: 22%; bottom: 40%;
+  width: 45%; height: 140%;
+  border-radius: 50%;
+  background: inherit;
+}
+.cloud.c1 { width: 45%; top: 58%; left: -50%; }
+.cloud.c2 { width: 32%; top: 72%; left: -50%; animation-duration: 85s; animation-delay: -40s; }
+@keyframes drift { to { translate: 360% 0; } }
+
+/* 晚上的暖色檯燈光，打在貓咪後方 */
+#lamp-glow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 196, 120, .28), transparent 45%);
+  opacity: var(--night);
+  transition: opacity 2s;
+}
+
+/* ---------- 資訊卡 ---------- */
+#info {
+  position: fixed;
+  right: 5vw;
+  top: 14vh;
+  text-align: right;
+  z-index: 2;
+}
+.brand {
+  font-family: Fredoka, sans-serif;
+  font-weight: 600;
+  letter-spacing: .3em;
+  font-size: .8rem;
+  opacity: .6;
+}
+#digital {
+  font-family: Fredoka, sans-serif;
+  font-weight: 600;
+  font-size: clamp(2.6rem, 6vw, 4.6rem);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;   /* 數字等寬，跳秒時不會左右晃 */
+}
+#sec { font-size: .45em; opacity: .55; margin-left: .1em; }
+#date { font-size: 1.05rem; opacity: .75; }
+#mood { margin-top: .8rem; font-size: .95rem; opacity: .8; }
+#mood b { color: var(--accent); font-family: Fredoka, sans-serif; font-size: 1.2em; }
+
+/* ---------- 音效按鈕 ---------- */
+#sound-btn {
+  position: fixed;
+  top: 20px; right: 20px;
+  z-index: 3;
+}
+#sound-btn .off { display: none; }
+#sound-btn[aria-pressed="false"] .on { display: none; }
+#sound-btn[aria-pressed="false"] .off { display: inline; }
+
+/* ---------- 共用按鈕 ---------- */
+button {
+  font: inherit;
+  font-size: .95rem;
+  color: var(--ink);
+  background: rgba(255, 255, 255, calc(.75 - var(--night) * .65));
+  border: 1.5px solid rgba(0, 0, 0, .08);
+  border-radius: 999px;
+  padding: .55em 1.1em;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: transform .15s, background .2s, box-shadow .2s;
+}
+button:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.12); }
+button:active { transform: translateY(1px) scale(.97); }
+button:focus-visible, #cat [tabindex]:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+body.is-night button { border-color: rgba(255, 255, 255, .15); }
+
+/* ---------- 舞台與貓 ---------- */
+#stage {
+  position: relative;
+  height: min(86vh, 860px);
+  aspect-ratio: 400 / 820;
+  margin-bottom: 7vh;
+}
+#cat {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 22px 26px rgba(0, 0, 0, .25));
+  transition: filter 2s;
+  -webkit-tap-highlight-color: transparent;
+}
+/* 晚上：檯燈在貓咪邊緣打出一圈暖光，才不會跟深色牆壁混在一起 */
+body.is-night #cat {
+  filter: drop-shadow(0 0 2px rgba(255, 214, 160, .55)) drop-shadow(0 0 22px rgba(255, 190, 120, .25));
+}
+body.is-night #window { filter: brightness(.6); }
+#window { transition: filter 2s; }
+
+#head, #clock, #nose { cursor: pointer; outline: none; }
+#head { cursor: grab; }
+
+/* SVG 元素用 CSS transform 時，以自己的外框當基準 */
+#head, .lid, .blush, #bell {
+  transform-box: fill-box;
+}
+
+/* 時鐘刻度與數字 */
+#ticks line { stroke: #bfa98a; stroke-linecap: round; }
+#ticks line.major { stroke: var(--fur); }
+.num text {
+  font-family: Fredoka, sans-serif;
+  font-weight: 600;
+  font-size: 22px;
+  fill: var(--fur);
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+.label {
+  font-family: Fredoka, sans-serif;
+  font-size: 8px;
+  letter-spacing: 2px;
+  fill: #c9b18e;
+  text-anchor: middle;
+}
+
+/* ---------- 表情狀態（JS 在 <svg> 上切換 class） ---------- */
+.eyes-happy, .eyes-sleep { opacity: 0; transition: opacity .2s; }
+.eyes-open { transition: opacity .2s; }
+
+/* 眼皮：平常收在眼睛上方（被剪裁看不到），眨眼時降下來 */
+.lid { transform: translateY(-101%); transition: transform .09s ease-in; }
+#cat.is-blink .lid { transform: translateY(0); }
+
+/* 開心：^ ^ 眼＋腮紅 */
+#cat.is-happy .eyes-open { opacity: 0; }
+#cat.is-happy .eyes-happy { opacity: 1; }
+.blush { opacity: 0; transform: scale(.6); transform-origin: center; transition: opacity .3s, transform .3s; }
+#cat.is-happy .blush { opacity: .7; transform: scale(1); }
+
+/* 睡覺：︶ ︶ 眼 */
+#cat.is-sleeping .eyes-open { opacity: 0; }
+#cat.is-sleeping .eyes-sleep { opacity: 1; }
+#cat.is-sleeping.is-happy .eyes-happy { opacity: 0; }  /* 睡著被摸：保持閉眼，只有腮紅 */
+
+/* 晚上瞳孔放大（真的貓也是這樣） */
+.pupil { transition: rx 1.5s; }
+#cat.is-dark .pupil { rx: 17px; }
+
+/* 頭部動作 */
+#head { transform-origin: 50% 90%; }
+#cat.do-nuzzle #head { animation: nuzzle .5s ease-in-out 3; }
+#cat.do-shake  #head { animation: shake .45s ease-in-out; }
+#cat.do-bob    #head { animation: bob .6s ease-in-out; }
+@keyframes nuzzle { 25% { rotate: -6deg; } 75% { rotate: 6deg; } }
+@keyframes shake  { 20% { rotate: -9deg; } 40% { rotate: 8deg; } 60% { rotate: -5deg; } 80% { rotate: 3deg; } }
+@keyframes bob    { 40% { translate: 0 -10px; } }
+#bell { transform-origin: 50% 0; }
+#cat.do-shake #bell, #cat.do-bob #bell { animation: ring .5s ease-in-out 2; }
+@keyframes ring { 25% { rotate: 18deg; } 75% { rotate: -18deg; } }
+
+/* ---------- 對話泡泡 ---------- */
+#bubble {
+  position: absolute;
+  left: 84%;
+  top: 9%;
+  translate: 0 -50%;
+  width: max-content;
+  max-width: min(320px, 60vw);
+  padding: .7em 1.2em;
+  border-radius: 20px;
+  background: #fff;
+  color: #3a3340;
+  font-weight: 500;
+  box-shadow: 0 10px 30px rgba(0,0,0,.15);
+  opacity: 0;
+  scale: .8;
+  transition: opacity .25s, scale .25s cubic-bezier(.3, 1.6, .5, 1);
+  pointer-events: none;
+  z-index: 5;
+}
+#bubble::after {     /* 泡泡的小尾巴（指向左邊的貓頭） */
+  content: "";
+  position: absolute;
+  left: -8px; top: 50%;
+  translate: 0 -50%;
+  border: 9px solid transparent;
+  border-right-color: #fff;
+  border-left: 0;
+}
+#bubble.show { opacity: 1; scale: 1; }
+
+/* ---------- 飄浮粒子：愛心、Zzz ---------- */
+.particle {
+  position: absolute;
+  pointer-events: none;
+  font-family: Fredoka, sans-serif;
+  font-weight: 700;
+  z-index: 4;
+  animation: float-up var(--dur, 1.4s) ease-out forwards;
+}
+.particle.zzz { color: #c9d3ff; text-shadow: 0 0 10px rgba(160, 180, 255, .7); }
+@keyframes float-up {
+  0%   { opacity: 0; transform: translate(0, 0) scale(.5) rotate(0); }
+  15%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx, 0), -120px) scale(1.2) rotate(var(--rot, 0deg)); }
+}
+
+/* ---------- 下方按鈕列 ---------- */
+#actions {
+  position: fixed;
+  bottom: 52px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: .6rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
+  max-width: 94vw;
+  z-index: 3;
+}
+#hint {
+  position: fixed;
+  bottom: 18px;
+  left: 0; right: 0;
+  text-align: center;
+  font-size: .8rem;
+  opacity: .55;
+}
+
+/* ---------- 小螢幕（手機、平板直向） ---------- */
+@media (max-width: 860px) {
+  #window { width: 26vw; left: 5vw; top: 76px; }
+  #info { top: 76px; right: 5vw; }
+  #digital { font-size: 2.4rem; }
+  #date, #mood { font-size: .8rem; }
+  #mood { margin-top: .3rem; }
+  #stage { height: min(60vh, 600px); margin-top: 22vh; margin-bottom: 10vh; }
+  #bubble { left: 50%; top: -4%; translate: -50% -100%; }
+  #bubble::after { left: 50%; top: auto; bottom: -8px; translate: -50% 0;
+    border: 9px solid transparent; border-top-color: #fff; border-bottom: 0; }
+  #hint { display: none; }
+  #actions { bottom: 20px; }
+  #actions button { font-size: .85rem; padding: .5em .9em; }
+}
+
+/* 使用者在系統設定「減少動態效果」：尊重他 */
+@media (prefers-reduced-motion: reduce) {
+  .cloud, #stars i { animation: none; }
+  #cat.do-nuzzle #head, #cat.do-shake #head, #cat.do-bob #head { animation-duration: .01s; }
+}
