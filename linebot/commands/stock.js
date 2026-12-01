@@ -16,28 +16,27 @@ const groupQuickReply = () => ({
   items: GROUPS.map((g) => postbackItem(g.label, { module: 'stock', action: 'quote', codes: g.codes }, `查詢${g.label}`)),
 })
 
+// 分類選單
+const replyMenu = (event, text = '📈 想看哪一類股票？\n（也可以直接輸入股票代號，例如 2330 或 2330 0050）') =>
+  event.reply({ type: 'text', text, quickReply: groupQuickReply() })
+
 // params 是路由傳進來的參數，例如 { module: 'stock', action: 'quote', codes: '2330' }
 export default async (event, params) => {
-  // 動作 1：顯示分類選單
-  if (params.action === 'menu') {
-    await event.reply({
-      type: 'text',
-      text: '📈 想看哪一類股票？\n（也可以直接輸入股票代號，例如 2330）',
-      quickReply: groupQuickReply(),
-    })
-    return
-  }
-
   // 動作 2：查報價
   if (params.action === 'quote') {
-    // '2330, 2317' → ['2330', '2317']；最多 10 檔（Carousel 上限 12 張）
-    const codes = String(params.codes || '')
-      .split(',')
-      .map((c) => c.trim().toUpperCase())
-      .filter(Boolean) // 去掉空字串
-      .slice(0, 10)
+    // '2330, 2317' → ['2330', '2317']
+    const codes = [
+      ...new Set( // Set：自動去掉重複的代號（2330,2330 只查一次）
+        String(params.codes || '')
+          .split(',')
+          .map((c) => c.trim().toUpperCase())
+          .filter((c) => /^\d{4,6}[A-Z]?$/.test(c)), // 只留格式正確的代號，避免奇怪字元被組進網址
+      ),
+    ].slice(0, 10) // 最多 10 檔（Carousel 上限 12 張）
 
-    showLoading(event.source.userId) // 先顯示「…」動畫
+    if (codes.length === 0) return replyMenu(event)
+
+    showLoading(event.source?.userId) // 先顯示「…」動畫
 
     // 每檔同時查；某一檔失敗不影響其他檔（catch 後回傳 'error' 記號）
     const quotes = await Promise.all(
@@ -55,18 +54,14 @@ export default async (event, params) => {
     // 一檔都沒查到
     if (found.length === 0) {
       const reason = failed.length ? '報價來源暫時無法連線，請稍後再試' : '請確認股票代號，或從下方分類挑選'
-      await event.reply({
-        type: 'text',
-        text: `😕 查不到「${codes.join('、')}」\n${reason}`,
-        quickReply: groupQuickReply(),
-      })
-      return
+      return replyMenu(event, `😕 查不到「${codes.join('、')}」\n${reason}`)
     }
 
     const messages = [
       {
         type: 'flex',
-        altText: `股價：${found.map((q) => `${q.name} ${q.price}`).join('、')}`, // 通知列、電腦版不支援 Flex 時顯示的文字
+        // altText：通知列、電腦版不支援 Flex 時顯示的文字，上限 400 字
+        altText: `股價：${found.map((q) => `${q.name} ${q.price}`).join('、')}`.slice(0, 400),
         contents: { type: 'carousel', contents: found.map(stockBubble) }, // 每檔一張卡片，左右滑動
       },
     ]
@@ -79,5 +74,9 @@ export default async (event, params) => {
     // 沿用老師的除錯方法：LINE 回傳 message 欄位代表訊息格式有錯
     const result = await event.reply(messages)
     if (result?.message) console.error('[Flex 格式錯誤]', JSON.stringify(result))
+    return
   }
+
+  // 動作 1（也是預設）：顯示分類選單
+  await replyMenu(event)
 }

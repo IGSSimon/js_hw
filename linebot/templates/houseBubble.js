@@ -77,7 +77,8 @@ export default (h, source) => ({
           type: 'uri',
           label: '📍 周邊地圖',
           // encodeURIComponent：把中文和特殊符號轉成網址可以用的格式
-          uri: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.address)}`,
+          // 地址是空的就搜尋「臺灣」，避免送出空白查詢
+          uri: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.address || '臺灣')}`,
         },
       },
     ],

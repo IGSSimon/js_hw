@@ -1,6 +1,7 @@
 // ===== 隱藏指令「測試連線」：從 Render 檢查所有資料來源是否連得到 =====
 // Phase 0 用來做決策；之後保留當「健康檢查」，哪天某功能壞掉可以先傳這個看是誰掛了
 import axios from 'axios'
+import { remember } from '../utils/cache.js'
 
 // 一般瀏覽器的「自我介紹」，Yahoo 需要
 const BROWSER_HEADERS = {
@@ -69,7 +70,12 @@ const runTest = async (t) => {
 }
 
 export default async (event) => {
-  // Promise.all：全部同時發出，全部回來再一起回覆
-  const results = await Promise.all(TESTS.map(runTest))
-  await event.reply(`從 Render 測試資料來源：\n${results.join('\n')}`)
+  // 任何人都可以傳「測試連線」，每次會打 7 個 API（證交所那支一次約 300KB）
+  // → 結果存 60 秒：一分鐘內有人重複傳，直接回上次的結果，不會一直狂打政府網站
+  const results = await remember('diagnose', 60, async () => {
+    const lines = await Promise.all(TESTS.map(runTest)) // 全部同時發出，全部回來再一起處理
+    const time = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Taipei' })
+    return `從 Render 測試資料來源（${time}）：\n${lines.join('\n')}`
+  })
+  await event.reply(results)
 }

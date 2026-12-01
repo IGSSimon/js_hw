@@ -4,7 +4,7 @@
 //   證交所 OpenAPI → ① 上市股票中文名稱 ② Yahoo 掛掉時的備援收盤價
 //   櫃買中心 OpenAPI → 上櫃股票中文名稱（這個 API 有時很慢，失敗就算了）
 import axios from 'axios'
-import { getCache, setCache, remember } from '../utils/cache.js'
+import { remember } from '../utils/cache.js'
 
 const YAHOO_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/'
 const TWSE_URL = 'https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL'
@@ -18,8 +18,15 @@ const BROWSER_HEADERS = {
 
 // ---------- 小工具 ----------
 
-// 民國日期字串 '1151127' → JavaScript Date（當天 13:30 台北時間 = 05:30 UTC）
-const rocToDate = (s) => new Date(Date.UTC(Number(s.slice(0, 3)) + 1911, Number(s.slice(3, 5)) - 1, Number(s.slice(5, 7)), 5, 30))
+// 是不是「正常的數字」（排除 undefined、null、NaN、字串）
+const isNum = (n) => typeof n === 'number' && Number.isFinite(n)
+
+// 民國日期字串 '1151127' → JavaScript Date（當天 13:30 台北時間 = 05:30 UTC）；格式不對就用現在時間
+const rocToDate = (s) => {
+  const str = String(s ?? '')
+  if (!/^\d{7}$/.test(str)) return new Date()
+  return new Date(Date.UTC(Number(str.slice(0, 3)) + 1911, Number(str.slice(3, 5)) - 1, Number(str.slice(5, 7)), 5, 30))
+}
 
 // Date → '12/1 11:21'（固定用台北時區，不管伺服器在哪個國家）
 // 日期、時間分開格式化再用「一般空白」接起來：
@@ -40,34 +47,47 @@ const marketStatus = (date) => {
   return day(now) === day(date) && hhmm >= 900 && hhmm < 1335 ? '盤中・約延遲 20 分鐘' : '收盤價'
 }
 
-// ---------- 中文名稱 ----------
+// ---------- 名稱表（中文名稱＋備援資料）----------
+// 兩張表的共同規則：抓成功 → 存久一點；抓失敗 → 存「空表」幾分鐘，避免每次查詢都卡在壞掉的 API 上
 
-// 證交所全部上市股票（約 1400 筆），整理成 { '2330': {...}, '0050': {...} } 方便用代號查，快取 30 分鐘
+// 證交所全部上市股票（約 1400 筆、約 300KB），整理成 { '2330': {...}, '0050': {...} } 方便用代號查
+// 這份資料一天只更新一次（收盤後），存 1 小時就夠新，又不會一直重複下載
 const getTwseDaily = () =>
-  remember('twseDaily', 30 * 60, async () => {
-    const { data } = await axios.get(TWSE_URL, { timeout: 8000 })
-    return Object.fromEntries(data.map((s) => [s.Code, s])) // [[代號, 資料], ...] → 物件
-  })
+  remember(
+    'twseDaily',
+    (table) => (Object.keys(table).length ? 60 * 60 : 5 * 60), // 成功存 1 小時、失敗存 5 分鐘
+    async () => {
+      try {
+        const { data } = await axios.get(TWSE_URL, { timeout: 8000 })
+        if (!Array.isArray(data)) throw new Error('回傳格式不是陣列')
+        return Object.fromEntries(data.map((s) => [s.Code, s])) // [[代號, 資料], ...] → 物件
+      } catch (error) {
+        console.error('[TWSE] 名稱表抓取失敗：', error.code || error.message)
+        return {}
+      }
+    },
+  )
 
-// 櫃買中心上櫃股票名稱：成功快取 24 小時；失敗快取「空表」10 分鐘，避免每次都卡在這支慢 API
-const getTpexNames = async () => {
-  const cached = getCache('tpexNames')
-  if (cached) return cached
-  try {
-    const { data } = await axios.get(TPEX_URL, { timeout: 5000 })
-    const names = Object.fromEntries(data.map((s) => [s.SecuritiesCompanyCode, s.CompanyName]))
-    setCache('tpexNames', names, 24 * 60 * 60)
-    return names
-  } catch (error) {
-    console.error('[TPEx] 名稱表抓取失敗：', error.code || error.message)
-    setCache('tpexNames', {}, 10 * 60)
-    return {}
-  }
-}
+// 櫃買中心上櫃股票名稱：{ '6547': '高端疫苗', ... }
+const getTpexNames = () =>
+  remember(
+    'tpexNames',
+    (table) => (Object.keys(table).length ? 24 * 60 * 60 : 10 * 60), // 成功存 1 天、失敗存 10 分鐘
+    async () => {
+      try {
+        const { data } = await axios.get(TPEX_URL, { timeout: 5000 })
+        if (!Array.isArray(data)) throw new Error('回傳格式不是陣列')
+        return Object.fromEntries(data.map((s) => [s.SecuritiesCompanyCode, s.CompanyName]))
+      } catch (error) {
+        console.error('[TPEx] 名稱表抓取失敗：', error.code || error.message)
+        return {}
+      }
+    },
+  )
 
 // 查中文名稱：先找上市，再找上櫃，都沒有就回傳 undefined
 const lookupName = async (code) => {
-  const daily = await getTwseDaily().catch(() => ({})) // 失敗就當作空表
+  const daily = await getTwseDaily()
   if (daily[code]) return daily[code].Name
   const tpex = await getTpexNames()
   return tpex[code]
@@ -75,33 +95,47 @@ const lookupName = async (code) => {
 
 // ---------- 報價來源 ----------
 
-// 主要：Yahoo。先試上市 .TW，404 再試上櫃 .TWO；兩個都 404 → 回傳 null（查無此股）
-const fetchYahoo = async (code) => {
-  for (const suffix of ['TW', 'TWO']) {
+// 先用名稱表判斷「上市還是上櫃」，只打一次 Yahoo
+// 不判斷的話，上櫃股每次都要先打 .TW 吃一個 404，再打 .TWO —— 白白多一次網路請求
+const guessSuffixes = async (code) => {
+  if ((await getTwseDaily())[code]) return ['TW'] // 在上市名單裡
+  if ((await getTpexNames())[code]) return ['TWO'] // 在上櫃名單裡
+  return ['TW', 'TWO'] // 兩張表都沒有（新上市、或名稱表暫時抓不到）→ 兩個都試
+}
+
+// 主要：Yahoo。依 suffixes 順序試，查不到就試下一個；全部都沒有 → 回傳 null（查無此股）
+const fetchYahoo = async (code, suffixes) => {
+  for (const suffix of suffixes) {
+    let data
     try {
-      const { data } = await axios.get(`${YAHOO_URL}${code}.${suffix}`, {
+      const res = await axios.get(`${YAHOO_URL}${code}.${suffix}`, {
         params: { interval: '1d', range: '1d' }, // range=1d 時 chartPreviousClose 才是「昨收」
         headers: BROWSER_HEADERS,
         timeout: 8000,
       })
-      const result = data.chart.result[0]
-      const m = result.meta // meta 裡放著最新報價摘要
-      return {
-        code,
-        suffix,
-        name: m.shortName, // 英文名，之後會換成中文
-        price: m.regularMarketPrice,
-        prevClose: m.chartPreviousClose,
-        open: result.indicators.quote[0].open?.[0] ?? null, // 開盤價不在 meta，在 K 線資料裡
-        high: m.regularMarketDayHigh,
-        low: m.regularMarketDayLow,
-        volume: m.regularMarketVolume, // 單位：股
-        time: new Date(m.regularMarketTime * 1000), // 秒 → 毫秒
-        source: 'Yahoo',
-      }
+      data = res.data
     } catch (error) {
       if (error.response?.status === 404) continue // 這個後綴沒有這檔 → 換下一個後綴
       throw error // 其他錯誤（逾時、被擋）→ 往外丟，讓外層改用備援
+    }
+
+    const result = data?.chart?.result?.[0] // ?. 一路檢查，任何一層不存在都不會報錯
+    const m = result?.meta
+    // 有回應但沒有價格（例如已下市、停牌）→ 當作這個後綴查不到
+    if (!isNum(m?.regularMarketPrice) || !isNum(m?.chartPreviousClose)) continue
+
+    return {
+      code,
+      suffix,
+      name: m.shortName, // 英文名，之後會換成中文
+      price: m.regularMarketPrice,
+      prevClose: m.chartPreviousClose,
+      open: result.indicators?.quote?.[0]?.open?.[0] ?? null, // 開盤價不在 meta，在 K 線資料裡
+      high: m.regularMarketDayHigh ?? null,
+      low: m.regularMarketDayLow ?? null,
+      volume: m.regularMarketVolume ?? null, // 單位：股
+      time: isNum(m.regularMarketTime) ? new Date(m.regularMarketTime * 1000) : new Date(), // 秒 → 毫秒
+      source: 'Yahoo',
     }
   }
   return null
@@ -109,20 +143,21 @@ const fetchYahoo = async (code) => {
 
 // 備援：證交所 OpenAPI 的收盤資料（只有上市，而且可能是前一個交易日）
 const fetchTwseFallback = async (code) => {
-  const daily = await getTwseDaily().catch(() => ({}))
+  const daily = await getTwseDaily()
   const s = daily[code]
-  if (!s || !Number(s.ClosingPrice)) return null // 查不到或當天沒成交
-  const close = Number(s.ClosingPrice) // OpenAPI 的數字都是字串，要轉型
+  const close = Number(s?.ClosingPrice) // OpenAPI 的數字都是字串，要轉型
+  if (!s || !close) return null // 查不到或當天沒成交
+  const change = Number(s.Change) || 0
   return {
     code,
     suffix: 'TW',
     name: s.Name,
     price: close,
-    prevClose: close - Number(s.Change), // 昨收 = 收盤 − 漲跌
-    open: Number(s.OpeningPrice),
-    high: Number(s.HighestPrice),
-    low: Number(s.LowestPrice),
-    volume: Number(s.TradeVolume), // 單位：股
+    prevClose: close - change, // 昨收 = 收盤 − 漲跌
+    open: Number(s.OpeningPrice) || null,
+    high: Number(s.HighestPrice) || null,
+    low: Number(s.LowestPrice) || null,
+    volume: Number(s.TradeVolume) || null, // 單位：股
     time: rocToDate(s.Date),
     source: '證交所',
   }
@@ -136,7 +171,7 @@ export const getQuote = (code) =>
     let quote = null
     let yahooFailed = false
     try {
-      quote = await fetchYahoo(code)
+      quote = await fetchYahoo(code, await guessSuffixes(code))
     } catch (error) {
       yahooFailed = true
       console.error(`[Yahoo] ${code} 失敗，改用證交所備援：`, error.code || error.response?.status || error.message)
