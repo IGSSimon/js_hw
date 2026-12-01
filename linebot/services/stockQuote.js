@@ -22,15 +22,14 @@ const BROWSER_HEADERS = {
 const rocToDate = (s) => new Date(Date.UTC(Number(s.slice(0, 3)) + 1911, Number(s.slice(3, 5)) - 1, Number(s.slice(5, 7)), 5, 30))
 
 // Date → '12/1 11:21'（固定用台北時區，不管伺服器在哪個國家）
-const formatTime = (date) =>
-  date.toLocaleString('zh-TW', {
-    timeZone: 'Asia/Taipei',
-    month: 'numeric',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
+// 日期、時間分開格式化再用「一般空白」接起來：
+// 如果一次用 toLocaleString，中間會是「細空白 U+2009」，LINE 字型幾乎看不見，會變成 '12/113:30'
+const formatTime = (date) => {
+  const tz = { timeZone: 'Asia/Taipei' }
+  const day = date.toLocaleDateString('zh-TW', { ...tz, month: 'numeric', day: 'numeric' }) // '12/1'
+  const time = date.toLocaleTimeString('en-GB', { ...tz, hour: '2-digit', minute: '2-digit' }) // '13:30'（24 小時制）
+  return `${day} ${time}`
+}
 
 // 判斷是「盤中」還是「收盤」：資料是今天的、而且現在是 09:00～13:35 → 盤中
 const marketStatus = (date) => {
