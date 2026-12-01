@@ -77,8 +77,9 @@ export default (h, source) => ({
           type: 'uri',
           label: '📍 周邊地圖',
           // encodeURIComponent：把中文和特殊符號轉成網址可以用的格式
-          // 地址是空的就搜尋「臺灣」，避免送出空白查詢
-          uri: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.address || '臺灣')}`,
+          // 只用到「號」為止去搜尋：'…12號四樓之3' → '…12號'
+          // 樓層對地圖定位沒有幫助，還可能讓 Google 判斷錯；地址是空的就搜尋「臺灣」，避免送出空白查詢
+          uri: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((h.address || '臺灣').replace(/號.*$/, '號'))}`,
         },
       },
     ],

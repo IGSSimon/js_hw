@@ -51,7 +51,7 @@ const TESTS = [
     name: '地址轉座標 Nominatim',
     url: 'https://nominatim.openstreetmap.org/search',
     params: { q: '臺北市北投區立德路', format: 'json', limit: 1 },
-    headers: { 'User-Agent': 'igssimon-linebot/0.1 (school project)' },
+    headers: { 'User-Agent': 'igssimon-linebot/1.0 (+https://github.com/IGSSimon/js_hw)' }, // Nominatim 規定要自我介紹
     check: (d) => Array.isArray(d) && d.length > 0,
   },
 ]
