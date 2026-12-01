@@ -20,8 +20,8 @@
 ## 串接的公開資料
 | 資料 | 提供單位 | 網址 |
 |---|---|---|
-| 基本市況報導（即時股價） | 臺灣證券交易所 | https://mis.twse.com.tw/ |
-| 上市個股日成交資訊 | 臺灣證券交易所 OpenAPI | https://openapi.twse.com.tw/ |
+| 個股報價（約延遲 20 分鐘） | Yahoo Finance | https://finance.yahoo.com/ |
+| 上市個股日成交資訊（中文名稱、備援收盤價） | 臺灣證券交易所 OpenAPI | https://openapi.twse.com.tw/ |
 | 臺北市捐血中心固定捐血點 | 臺北市政府衛生局 | https://data.taipei/dataset/detail?id=4711dff9-d9c0-4a8b-970a-99d9c4b6132b |
 | 不動產實價登錄資訊-買賣案件（各行政區） | 新北市政府地政局 | https://data.ntpc.gov.tw/ |
 | 臺北市實價周報 | 臺北市政府地政局 | https://data.taipei/dataset/detail?id=a9a97996-3a55-46c8-9076-e5ebdefad6dc |
