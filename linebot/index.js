@@ -36,6 +36,20 @@ const TESTS = [
     check: (d) => Array.isArray(d.msgArray),
   },
   {
+    name: 'Yahoo 上市（2330.TW）',
+    url: 'https://query1.finance.yahoo.com/v8/finance/chart/2330.TW',
+    params: { interval: '1d', range: '1d' },
+    headers: BROWSER_HEADERS,
+    check: (d) => d.chart?.result?.[0]?.meta?.regularMarketPrice > 0,
+  },
+  {
+    name: 'Yahoo 上櫃（6547.TWO）',
+    url: 'https://query1.finance.yahoo.com/v8/finance/chart/6547.TWO',
+    params: { interval: '1d', range: '1d' },
+    headers: BROWSER_HEADERS,
+    check: (d) => d.chart?.result?.[0]?.meta?.regularMarketPrice > 0,
+  },
+  {
     name: '證交所 OpenAPI',
     url: 'https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL',
     check: (d) => Array.isArray(d) && d.length > 0,
@@ -99,15 +113,17 @@ bot.on('message', async (event) => {
       return
     }
 
-    // 股價測試：改用瀏覽器標頭
+    // 股價測試：改用 Yahoo（MIS 從 Render 連不到）
     if (event.message.text === '測試股價') {
-      const { data } = await axios.get(MIS_URL, {
-        params: { ex_ch: 'tse_2330.tw', json: 1, delay: 0 },
+      const { data } = await axios.get('https://query1.finance.yahoo.com/v8/finance/chart/2330.TW', {
+        params: { interval: '1d', range: '1d' }, // range=1d 時 chartPreviousClose 才是「昨收」
         headers: BROWSER_HEADERS,
         timeout: 8000,
       })
-      const s = data.msgArray[0]
-      await event.reply(`${s.n} 成交 ${Number(s.z)}（昨收 ${Number(s.y)}）資料時間 ${s.d} ${s.t}`)
+      const m = data.chart.result[0].meta // meta 裡放著最新報價摘要
+      // regularMarketTime 是「秒」，JavaScript 的 Date 要「毫秒」，所以 × 1000
+      const time = new Date(m.regularMarketTime * 1000).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' })
+      await event.reply(`2330 成交 ${m.regularMarketPrice}（昨收 ${m.chartPreviousClose}）資料時間 ${time}`)
       return
     }
 
