@@ -1,5 +1,8 @@
-// ===== 模組一：台股（Phase 1 只有選單，報價在 Phase 2 實作）=====
+// ===== 模組一：台股（服務生）：決定「回什麼訊息」，資料交給 services、外觀交給 templates =====
 import { postbackItem } from '../utils/postback.js'
+import { showLoading } from '../utils/loading.js'
+import { getQuote } from '../services/stockQuote.js'
+import stockBubble from '../templates/stockBubble.js'
 
 // 熱門分組：之後想加分類，只要在這個陣列多加一行
 const GROUPS = [
@@ -8,6 +11,11 @@ const GROUPS = [
   { label: '金融股', codes: '2881,2882,2891' },
 ]
 
+// 分組按鈕：選單和報價卡片下方都會用到，抽成一個函式
+const groupQuickReply = () => ({
+  items: GROUPS.map((g) => postbackItem(g.label, { module: 'stock', action: 'quote', codes: g.codes }, `查詢${g.label}`)),
+})
+
 // params 是路由傳進來的參數，例如 { module: 'stock', action: 'quote', codes: '2330' }
 export default async (event, params) => {
   // 動作 1：顯示分類選單
@@ -15,18 +23,61 @@ export default async (event, params) => {
     await event.reply({
       type: 'text',
       text: '📈 想看哪一類股票？\n（也可以直接輸入股票代號，例如 2330）',
-      quickReply: {
-        // map：把每個分組「變成」一顆按鈕
-        items: GROUPS.map((g) =>
-          postbackItem(g.label, { module: 'stock', action: 'quote', codes: g.codes }, `查詢${g.label}`),
-        ),
-      },
+      quickReply: groupQuickReply(),
     })
     return
   }
 
-  // 動作 2：查報價（Phase 2 會換成 Yahoo 報價卡片）
+  // 動作 2：查報價
   if (params.action === 'quote') {
-    await event.reply(`🚧 報價功能施工中（Phase 2）\n收到要查詢的代號：${params.codes}`)
+    // '2330, 2317' → ['2330', '2317']；最多 10 檔（Carousel 上限 12 張）
+    const codes = String(params.codes || '')
+      .split(',')
+      .map((c) => c.trim().toUpperCase())
+      .filter(Boolean) // 去掉空字串
+      .slice(0, 10)
+
+    showLoading(event.source.userId) // 先顯示「…」動畫
+
+    // 每檔同時查；某一檔失敗不影響其他檔（catch 後回傳 'error' 記號）
+    const quotes = await Promise.all(
+      codes.map((code) =>
+        getQuote(code).catch((error) => {
+          console.error(`[stock] ${code}`, error.message)
+          return 'error'
+        }),
+      ),
+    )
+    const found = quotes.filter((q) => q && q !== 'error') // 查到的
+    const missing = codes.filter((code, i) => quotes[i] === null) // 代號錯、查無此股
+    const failed = codes.filter((code, i) => quotes[i] === 'error') // 資料來源暫時連不上
+
+    // 一檔都沒查到
+    if (found.length === 0) {
+      const reason = failed.length ? '報價來源暫時無法連線，請稍後再試' : '請確認股票代號，或從下方分類挑選'
+      await event.reply({
+        type: 'text',
+        text: `😕 查不到「${codes.join('、')}」\n${reason}`,
+        quickReply: groupQuickReply(),
+      })
+      return
+    }
+
+    const messages = [
+      {
+        type: 'flex',
+        altText: `股價：${found.map((q) => `${q.name} ${q.price}`).join('、')}`, // 通知列、電腦版不支援 Flex 時顯示的文字
+        contents: { type: 'carousel', contents: found.map(stockBubble) }, // 每檔一張卡片，左右滑動
+      },
+    ]
+    const notes = []
+    if (missing.length) notes.push(`⚠️ 查無此代號：${missing.join('、')}`)
+    if (failed.length) notes.push(`⚠️ 暫時連不上：${failed.join('、')}（請稍後再按更新）`)
+    if (notes.length) messages.push({ type: 'text', text: notes.join('\n') })
+    messages.at(-1).quickReply = groupQuickReply() // 最後一則訊息掛上分類按鈕，方便繼續查
+
+    // 沿用老師的除錯方法：LINE 回傳 message 欄位代表訊息格式有錯
+    const result = await event.reply(messages)
+    if (result?.message) console.error('[Flex 格式錯誤]', JSON.stringify(result))
   }
 }
