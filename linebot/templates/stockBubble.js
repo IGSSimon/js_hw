@@ -47,6 +47,29 @@ export default (q) => {
       layout: 'vertical',
       spacing: 'sm',
       contents: [
+        // 備援資料可能是「前一個交易日」的，一定要放在最上面大大提醒，不能只寫在角落小字
+        // 展開運算子 ...(條件 ? [元件] : [])：條件成立才放進陣列，不成立就什麼都不放
+        ...(q.fallback
+          ? [
+              {
+                type: 'box',
+                layout: 'vertical',
+                backgroundColor: '#FFF3E0', // 淺橘色警告底
+                cornerRadius: 'md',
+                paddingAll: 'sm',
+                contents: [
+                  {
+                    type: 'text',
+                    text: `⚠️ 即時報價暫時連不上\n以下是證交所 ${q.timeText.split(' ')[0]} 的收盤資料`,
+                    size: 'xs',
+                    color: '#E65100',
+                    weight: 'bold',
+                    wrap: true,
+                  },
+                ],
+              },
+            ]
+          : []),
         { type: 'text', text: fmt(q.price), size: '3xl', weight: 'bold', color },
         { type: 'text', text: `${ARROWS[trend]} ${sign}${fmt(change)} (${sign}${pct.toFixed(2)}%)`, size: 'md', weight: 'bold', color },
         { type: 'separator', margin: 'md' },

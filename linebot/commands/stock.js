@@ -61,7 +61,8 @@ export default async (event, params) => {
       {
         type: 'flex',
         // altText：通知列、電腦版不支援 Flex 時顯示的文字，上限 400 字
-        altText: `股價：${found.map((q) => `${q.name} ${q.price}`).join('、')}`.slice(0, 400),
+        // 備援資料在通知列也標「(舊)」，避免使用者只看通知就誤會
+        altText: `股價：${found.map((q) => `${q.name} ${q.price}${q.fallback ? '(舊)' : ''}`).join('、')}`.slice(0, 400),
         contents: { type: 'carousel', contents: found.map(stockBubble) }, // 每檔一張卡片，左右滑動
       },
     ]

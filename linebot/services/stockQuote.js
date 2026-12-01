@@ -6,7 +6,8 @@
 import axios from 'axios'
 import { remember } from '../utils/cache.js'
 
-const YAHOO_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/'
+// Yahoo 有兩台主機提供一樣的資料：第一台失敗（例如被限流）就換第二台再試
+const YAHOO_HOSTS = ['https://query1.finance.yahoo.com', 'https://query2.finance.yahoo.com']
 const TWSE_URL = 'https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL'
 const TPEX_URL = 'https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes'
 
@@ -14,6 +15,29 @@ const TPEX_URL = 'https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_
 const BROWSER_HEADERS = {
   'User-Agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
+  Accept: 'application/json',
+}
+
+// 打 Yahoo：依序試兩台主機
+// 404 = 真的沒有這個代號，換主機也一樣 → 直接往外丟；其他錯誤（429 限流、逾時…）→ 換下一台
+const yahooGet = async (symbol) => {
+  let lastError
+  for (const host of YAHOO_HOSTS) {
+    try {
+      const { data } = await axios.get(`${host}/v8/finance/chart/${symbol}`, {
+        params: { interval: '1d', range: '1d' }, // range=1d 時 chartPreviousClose 才是「昨收」
+        headers: BROWSER_HEADERS,
+        timeout: 8000,
+      })
+      return data
+    } catch (error) {
+      if (error.response?.status === 404) throw error
+      lastError = error
+      // 把「哪台主機、什麼錯誤」記清楚：429 = 被限流、ECONNRESET = 被擋、ECONNABORTED = 逾時
+      console.error(`[Yahoo] ${symbol} @ ${host} 失敗：`, error.response?.status || error.code || error.message)
+    }
+  }
+  throw lastError
 }
 
 // ---------- 小工具 ----------
@@ -108,12 +132,7 @@ const fetchYahoo = async (code, suffixes) => {
   for (const suffix of suffixes) {
     let data
     try {
-      const res = await axios.get(`${YAHOO_URL}${code}.${suffix}`, {
-        params: { interval: '1d', range: '1d' }, // range=1d 時 chartPreviousClose 才是「昨收」
-        headers: BROWSER_HEADERS,
-        timeout: 8000,
-      })
-      data = res.data
+      data = await yahooGet(`${code}.${suffix}`)
     } catch (error) {
       if (error.response?.status === 404) continue // 這個後綴沒有這檔 → 換下一個後綴
       throw error // 其他錯誤（逾時、被擋）→ 往外丟，讓外層改用備援
@@ -165,9 +184,10 @@ const fetchTwseFallback = async (code) => {
 
 // ---------- 對外只開放這一個函式 ----------
 
-// 查一檔股票，回傳統一格式；查不到回傳 null。同一檔 60 秒內重複查直接用快取
+// 查一檔股票，回傳統一格式；查不到回傳 null
+// 快取：Yahoo 的資料存 60 秒；備援（證交所舊資料）只存 15 秒 —— 讓使用者按「更新」時很快就能再試 Yahoo
 export const getQuote = (code) =>
-  remember(`quote:${code}`, 60, async () => {
+  remember(`quote:${code}`, (q) => (q.fallback ? 15 : 60), async () => {
     let quote = null
     let yahooFailed = false
     try {
@@ -183,6 +203,7 @@ export const getQuote = (code) =>
 
     quote.name = (await lookupName(code)) || quote.name || code // 中文名 → 英文名 → 代號
     quote.timeText = formatTime(quote.time)
-    quote.status = quote.source === 'Yahoo' ? marketStatus(quote.time) : '證交所收盤資料'
+    quote.fallback = quote.source !== 'Yahoo' // 是不是備援資料（卡片要大大警告）
+    quote.status = quote.fallback ? '證交所收盤資料' : marketStatus(quote.time)
     return quote
   })
