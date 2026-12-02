@@ -42,7 +42,13 @@ const TESTS = [
     check: (d) => d.result?.results?.length > 0,
   },
   {
-    name: '臺北捐血點',
+    name: '台灣血液基金會（捐血點）',
+    url: 'https://www.blood.org.tw/xcevent',
+    headers: { 'User-Agent': 'igssimon-linebot/1.0 (+https://github.com/IGSSimon/js_hw)' },
+    check: (d) => typeof d === 'string' && d.includes('__RequestVerificationToken'), // 網頁裡有查詢表單的 token → 讀得到
+  },
+  {
+    name: '臺北捐血點（備援）',
     url: 'https://data.taipei/api/v1/dataset/ca736d37-2fd1-4e99-a1f4-221fd3b234a4',
     params: { scope: 'resourceAquire', limit: 1 },
     check: (d) => d.result?.results?.length > 0,
@@ -70,7 +76,7 @@ const runTest = async (t) => {
 }
 
 export default async (event) => {
-  // 任何人都可以傳「測試連線」，每次會打 7 個 API（證交所那支一次約 300KB）
+  // 任何人都可以傳「測試連線」，每次會打 8 個來源（證交所那支一次約 300KB）
   // → 結果存 60 秒：一分鐘內有人重複傳，直接回上次的結果，不會一直狂打政府網站
   const results = await remember('diagnose', 60, async () => {
     const lines = await Promise.all(TESTS.map(runTest)) // 全部同時發出，全部回來再一起處理

@@ -8,10 +8,19 @@ const distanceText = (s) => {
   return s.coord.precision === 'district' ? `約 ${km} km（估算）` : `約 ${km} km`
 }
 
+// 卡片內文的一行字（大部分長得一樣，抽成小函式少寫重複的設定）
+const line = (text, color = '#333333') => ({ type: 'text', text, size: 'sm', color, wrap: true })
+
 // s：services/bloodStations.js 整理好的一個站；rank：第幾近（1 開始）
 export default (s, rank) => {
-  // 導航目的地：「站名 + 地址」讓 Google 比較好找（捐血車在 Google 上通常有登錄站名）
-  const destination = encodeURIComponent(`${s.name} ${s.address}`)
+  // 導航目的地：有精確座標就直接用座標（最準）；
+  // 沒有就用「站名 + 地址」讓 Google 自己找（捐血車在 Google 上通常有登錄站名）
+  // 地址後面括號裡的「捷運幾號出口步行幾分鐘」是給人看的，丟給 Google 反而找不到 → 先切掉
+  // 另外 LINE 的網址上限 1000 字，中文編碼後很長，切短也比較安全
+  const destination =
+    s.coord?.precision === 'exact'
+      ? `${s.coord.lat},${s.coord.lng}`
+      : encodeURIComponent(`${s.name} ${s.address.replace(/[(（].*$/, '')}`)
 
   const buttons = [
     {
@@ -45,17 +54,20 @@ export default (s, rank) => {
       layout: 'vertical',
       spacing: 'md',
       contents: [
-        { type: 'text', text: `📍 ${s.address}`, size: 'sm', color: '#333333', wrap: true },
-        { type: 'text', text: `☎️ ${s.phone || '無電話資料'}`, size: 'sm', color: '#333333', wrap: true },
+        line(`📍 ${s.address}`),
+        s.hours && line(`🕘 ${s.hours}`), // 備援資料沒有作業時間 → 這行是 '' → 下面 filter 掉
+        typeof s.waiting === 'number' && line(`👥 現場等候 ${s.waiting} 人`, s.waiting >= 5 ? '#C62828' : '#333333'), // 5 人以上用紅字提醒
+        line(`☎️ ${s.phone || '無電話資料'}`),
+        s.note && line(`ℹ️ ${s.note}`, '#666666'),
         {
           type: 'text',
-          text: '作業時間、是否營業請以台灣血液基金會公告為準',
+          text: '等候人數約每 10 分鐘更新；作業時間請以台灣血液基金會公告為準',
           size: 'xxs',
           color: '#999999',
           wrap: true,
           margin: 'lg',
         },
-      ],
+      ].filter(Boolean), // 把 false / '' 這些「不顯示的行」拿掉（Flex 不接受空的元件）
     },
     footer: { type: 'box', layout: 'vertical', spacing: 'sm', contents: buttons },
   }

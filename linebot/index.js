@@ -10,6 +10,7 @@ import commandStock from './commands/stock.js'
 import commandBlood from './commands/blood.js'
 import commandHouse from './commands/house.js'
 import commandDiagnose from './commands/diagnose.js'
+import { warmUp } from './services/bloodStations.js'
 
 // 啟動時先檢查三把鑰匙，少一把就在 Log 大聲提醒（不然只會看到機器人沒反應，很難查）
 for (const key of ['CHANNEL_ID', 'CHANNEL_SECRET', 'CHANNEL_ACCESS_TOKEN']) {
@@ -94,4 +95,6 @@ bot.on('follow', (event) => {
 
 bot.listen('/', process.env.PORT || 3000, () => {
   console.log('機器人啟動')
+  // 開機就先在背景準備捐血站座標（第一次約 5～10 秒），使用者傳位置時通常已經好了
+  warmUp()
 })
