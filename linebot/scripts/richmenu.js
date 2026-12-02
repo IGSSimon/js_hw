@@ -1,5 +1,12 @@
 // ===== 一次性腳本：建立「Postback 版」圖文選單 =====
-// 用法：在 linebot 資料夾執行  npm run richmenu
+// 用法：在 linebot 資料夾執行
+//   npm run richmenu                 → 點選單後「保持展開」（預設）
+//   npm run richmenu -- close        → 點選單後「自動收起」選單
+//   （中間的 -- 是告訴 npm：「後面的字是要傳給腳本的，不是給 npm 的」）
+//
+// 為什麼預設「保持展開」？2026/12/2 實測：自動收起時，選單收合會讓聊天區高度突然變大，
+// LINE App 有時誤判使用者「不在最底部」，新訊息就不會自動捲動，使用者要手動往下滑才看得到。
+// 保持展開則完全不會發生，所以以「穩定」優先。
 //
 // 為什麼要寫程式？LINE 官方帳號後台的圖形介面只能設「文字、連結」動作，
 // Postback 和「點完自動收起選單（inputOption）」只能透過 Messaging API 建立。
@@ -19,7 +26,16 @@ if (!TOKEN) {
 }
 
 const MENU_NAME = 'main-postback' // 用名稱辨認「這支腳本建立的選單」，重新執行時才知道要刪哪些舊的
+
+// process.argv：執行指令時帶的參數陣列，例如 ['node', 'scripts/richmenu.js', 'keep-open']
+const KEEP_OPEN = !process.argv.includes('close') // 沒帶 close 就是保持展開
 const IMAGE = new URL('../assets/richmenu.png', import.meta.url) // 圖片路徑（相對於這支腳本的位置）
+
+// 選單尺寸必須和圖片「一模一樣」
+// 手機上選單一律撐滿螢幕寬度，所以「佔多高」只看寬高比例：
+// 原本 2500×843，改成 2500×674（高度 80%）→ 選單在手機上變扁、少佔 20% 的螢幕高度
+const WIDTH = 2500
+const HEIGHT = 674
 
 // 建立一個「已經帶好金鑰」的 axios，後面每次呼叫都不用重寫 headers
 const api = axios.create({
@@ -28,20 +44,22 @@ const api = axios.create({
   timeout: 15000,
 })
 
-// 一格按鈕區域：x = 左邊起點、width = 寬度（圖片寬 2500、高 843，切成三格）
+// 一格按鈕區域：x = 左邊起點、width = 寬度（整張圖切成左中右三格）
 const area = (x, width, label, params, displayText) => ({
-  bounds: { x, y: 0, width, height: 843 },
+  bounds: { x, y: 0, width, height: HEIGHT },
   action: {
     type: 'postback',
     label, // 無障礙用的按鈕名稱（視障者的報讀軟體會唸），上限 20 字
     data: buildData(params), // 送給伺服器的「便條紙」，和 Quick Reply 用同一套格式
     displayText, // 點下去後在聊天室顯示的文字（讓使用者知道有按到）
-    inputOption: 'closeRichMenu', // ★ 重點：點完自動收起選單，結果卡片才不會被擋住
+    // ★ 點完自動收起選單，結果卡片才不會被擋住；keep-open 模式就不加這個設定
+    // 展開運算子：條件成立才把 { inputOption: ... } 這個屬性「攤開」放進物件
+    ...(KEEP_OPEN ? {} : { inputOption: 'closeRichMenu' }),
   },
 })
 
 const richMenu = {
-  size: { width: 2500, height: 843 }, // 必須和圖片尺寸一模一樣
+  size: { width: WIDTH, height: HEIGHT },
   selected: true, // 打開聊天室時，選單預設是「展開」的
   name: MENU_NAME,
   chatBarText: '選單', // 聊天室最下方那條「選單 ▼」的文字
@@ -53,6 +71,7 @@ const richMenu = {
 }
 
 const main = async () => {
+  console.log(`模式：${KEEP_OPEN ? '點完保持展開（預設）' : '點完自動收起（close）'}`)
   console.log('① 檢查選單格式…')
   await api.post('/richmenu/validate', richMenu) // 格式錯誤會直接丟出錯誤，不會建立半成品
 

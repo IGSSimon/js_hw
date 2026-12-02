@@ -5,6 +5,7 @@
 //   櫃買中心 OpenAPI → 上櫃股票中文名稱（這個 API 有時很慢，失敗就算了）
 import axios from 'axios'
 import { remember } from '../utils/cache.js'
+import { KNOWN_NAMES } from '../config/stockGroups.js' // 分類設定裡寫的中文名稱，當最後的備用
 
 // Yahoo 有兩台主機提供一樣的資料：第一台失敗（例如被限流）就換第二台再試
 const YAHOO_HOSTS = ['https://query1.finance.yahoo.com', 'https://query2.finance.yahoo.com']
@@ -109,12 +110,13 @@ const getTpexNames = () =>
     },
   )
 
-// 查中文名稱：先找上市，再找上櫃，都沒有就回傳 undefined
+// 查中文名稱：上市名單 → 上櫃名單 → 分類設定檔 → 都沒有就回傳 undefined
+// （債券 ETF 不在上櫃「股票」名單裡，Yahoo 又只給英文的投信公司名，就靠設定檔補上）
 const lookupName = async (code) => {
   const daily = await getTwseDaily()
   if (daily[code]) return daily[code].Name
   const tpex = await getTpexNames()
-  return tpex[code]
+  return tpex[code] || KNOWN_NAMES[code]
 }
 
 // ---------- 報價來源 ----------
@@ -124,7 +126,8 @@ const lookupName = async (code) => {
 const guessSuffixes = async (code) => {
   if ((await getTwseDaily())[code]) return ['TW'] // 在上市名單裡
   if ((await getTpexNames())[code]) return ['TWO'] // 在上櫃名單裡
-  return ['TW', 'TWO'] // 兩張表都沒有（新上市、或名稱表暫時抓不到）→ 兩個都試
+  if (/^\d+B$/.test(code)) return ['TWO', 'TW'] // 代號結尾是 B 的債券 ETF 幾乎都在櫃買中心，先試 .TWO
+  return ['TW', 'TWO'] // 都判斷不出來（新上市、或名稱表暫時抓不到）→ 兩個都試
 }
 
 // 主要：Yahoo。依 suffixes 順序試，查不到就試下一個；全部都沒有 → 回傳 null（查無此股）

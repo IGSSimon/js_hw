@@ -3,22 +3,29 @@ import { postbackItem } from '../utils/postback.js'
 import { showLoading } from '../utils/loading.js'
 import { getQuote } from '../services/stockQuote.js'
 import stockBubble from '../templates/stockBubble.js'
+import { STOCK_GROUPS } from '../config/stockGroups.js' // 分類設定獨立成一個檔案，改分類不用動這裡
 
-// 熱門分組：之後想加分類，只要在這個陣列多加一行
-const GROUPS = [
-  { label: '權值股', codes: '2330,2317,2454' },
-  { label: '高股息 ETF', codes: '0050,0056,00878' },
-  { label: '金融股', codes: '2881,2882,2891' },
-]
-
-// 分組按鈕：選單和報價卡片下方都會用到，抽成一個函式
+// 分類按鈕：選單和報價卡片下方都會用到，抽成一個函式
+// slice(0, 13)：Quick Reply 最多 13 顆，萬一設定檔寫太多也不會讓 LINE 拒收
 const groupQuickReply = () => ({
-  items: GROUPS.map((g) => postbackItem(g.label, { module: 'stock', action: 'quote', codes: g.codes }, `查詢${g.label}`)),
+  items: STOCK_GROUPS.slice(0, 13).map((g) =>
+    postbackItem(
+      g.label,
+      { module: 'stock', action: 'quote', codes: g.stocks.map(([code]) => code).join(',') }, // [代號, 名稱] 只取代號
+      `查詢${g.label}`,
+    ),
+  ),
 })
 
+// 選單說明文字：列出每個分類裡有哪些股票，使用者點之前就知道會看到什麼
+// 例：'・權值股：台積電、鴻海、聯發科…'
+const MENU_TEXT =
+  '📈 想看哪一類？點下方按鈕：\n\n' +
+  STOCK_GROUPS.map((g) => `・${g.label}：${g.stocks.map(([, name]) => name).join('、')}`).join('\n') +
+  '\n\n也可以直接輸入股票代號，例如 2330 或 2330 0050'
+
 // 分類選單
-const replyMenu = (event, text = '📈 想看哪一類股票？\n（也可以直接輸入股票代號，例如 2330 或 2330 0050）') =>
-  event.reply({ type: 'text', text, quickReply: groupQuickReply() })
+const replyMenu = (event, text = MENU_TEXT) => event.reply({ type: 'text', text, quickReply: groupQuickReply() })
 
 // params 是路由傳進來的參數，例如 { module: 'stock', action: 'quote', codes: '2330' }
 export default async (event, params) => {
