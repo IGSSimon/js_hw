@@ -19,7 +19,7 @@ const BLOOD_LIST_URL = `${BLOOD_BASE}/xcevent`
 const TAIPEI_URL = 'https://data.taipei/api/v1/dataset/ca736d37-2fd1-4e99-a1f4-221fd3b234a4'
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search'
 // 禮貌：用 User-Agent 說明「我是誰、怎麼聯絡」，不冒充瀏覽器（Nominatim 更是明文規定）
-const BOT_UA = 'igssimon-linebot/1.0 (+https://github.com/IGSSimon/js_hw)'
+export const BOT_UA = 'igssimon-linebot/1.0 (+https://github.com/IGSSimon/js_hw)'
 
 const FIVE_MINUTES = 5 * 60
 const TEN_MINUTES = 10 * 60
@@ -29,7 +29,7 @@ const ONE_WEEK = 7 * ONE_DAY
 // ---------- 小工具 ----------
 
 // 統一地址格式：全形 → 半形、台 → 臺、去空白、「1段」→「一段」
-const normalize = (s) =>
+export const normalize = (s) =>
   toHalfWidth(s)
     .replace(/台/g, '臺')
     .replace(/\s/g, '')
@@ -56,7 +56,7 @@ const splitName = (raw) => {
 
 // 作業時間整理：'08:00~17:00(08:00~17:00)' → '08:00~17:00'；'10:00~18:00(.)' → '10:00~18:00'
 //              '09:00~17:00(09:00~17:00(每週一休))' → '09:00~17:00(每週一休)'
-const cleanHours = (raw) => {
+export const cleanHours = (raw) => {
   const s = raw.replace(/\(\.\)$/, '').trim()
   const m = s.match(/^([\d:~]+)\((.*)\)$/)
   if (m && m[2].startsWith(m[1])) return m[2] // 括號裡只是把時間再寫一次 → 留括號裡那份就好
@@ -222,7 +222,8 @@ const throttled = (fn) => {
 
 // 查一個地址的座標：找到 → { lat, lng }，存 7 天
 // 查無結果 → { lat: null }，存 1 天；連線失敗 → null（不存，下次重試）
-const geocode = (query) =>
+// export：捐血活動（bloodEvents.js）也會用到
+export const geocode = (query) =>
   remember(
     `geo:${query}`,
     (g) => (g.lat ? ONE_WEEK : ONE_DAY),
@@ -271,7 +272,7 @@ const locate = async (station) => {
 
 // 所有站點＋座標，存 10 分鐘（跟清單一起更新等候人數）
 // 第一次要讀約 45 個詳細頁（4 個一組，約 5～10 秒）；之後詳細頁有 7 天快取，幾乎是瞬間
-const getStationsWithCoords = () =>
+export const getStationsWithCoords = () =>
   remember('bloodStationsGeo', TEN_MINUTES, async () => {
     const { source, list } = await getStations()
     const located = await mapLimit(list, 4, locate)
