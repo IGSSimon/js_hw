@@ -4,6 +4,16 @@
 
 > 泰山職訓前端班 JavaScript／Vue 作業｜作者：IGSSimon｜[← 回作業總覽](../)
 
+![專注林間主畫面：植物成長圓盤、今日森林小記、林間環境聲景與待辦排程](assets/focus.jpg)
+
+| 日光小憩（休息模式） | 手機版 RWD |
+|---|---|
+| ![日光小憩模式：暖日光茶褐配色與草本茶杯插畫](assets/break.jpg) | <img src="assets/mobile.jpg" alt="手機直向畫面" width="260"> |
+
+| 待辦手札（`/list`） | 森林設定（`/settings`） |
+|---|---|
+| ![待辦手札：排程清單與已完成收穫](assets/list.jpg) | ![森林設定：專注節奏、環境聲景與提示鈴聲](assets/settings.jpg) |
+
 ---
 
 ## 目錄
@@ -123,6 +133,7 @@ Pomodoro/
 ├── package.json                # 套件相依與 npm scripts
 ├── .env.development            # 開發模式預設倒數秒數（5s / 3s）
 ├── .env.production             # 正式模式預設倒數秒數（1500s / 300s）
+├── assets/                     # README 使用的畫面截圖
 ├── public/                     # Favicon、PWA manifest 與圖示、layers.css
 └── src/
     ├── main.js                 # Vue 應用程式啟動入口
